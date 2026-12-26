@@ -186,7 +186,7 @@ sealed unsafe class LinuxDesktop : IDesktop
 /// <summary>OpenGL for see-through windows.</summary>
 sealed unsafe class Glx : IGpu
 {
-    readonly nint _d, _context, _hidden, _map;
+    readonly nint _d, _root, _context, _hidden, _map;
     readonly Gl _gl;
     readonly delegate* unmanaged<nint, nint, int, void> _interval;
     public readonly VisualInfo Visual;
@@ -194,7 +194,7 @@ sealed unsafe class Glx : IGpu
 
     public Glx(nint d, int screen, nint root, Atlas atlas)
     {
-        _d = d;
+        (_d, _root) = (d, root);
         // RGBA with 8 bits each, two buffers, for windows. Then the one whose window can be see-through (depth 32).
         int[] wanted = [0x8010, 1, 0x8011, 1, 8, 8, 9, 8, 10, 8, 11, 8, 5, 1, 0];
         nint* all = glXChooseFBConfig(d, screen, wanted, out int n);
@@ -230,12 +230,18 @@ sealed unsafe class Glx : IGpu
 
     public SKBitmap Shot(Batch batch, int width, int height)
     {
-        XMoveResizeWindow(_d, _hidden, 0, 0, (uint)width, (uint)height);
-        XMapWindow(_d, _hidden);
-        XSync(_d, 0);
-        glXMakeCurrent(_d, _hidden, _context);
-        _gl.Draw(batch, width, height);
-        return _gl.Read(width, height);
+        // Its own window, made at the right size like the ones for snow: a resized one keeps its old size until something is shown in it.
+        var a = new Attributes { Colormap = _map, OverrideRedirect = 1 };
+        nint w = XCreateWindow(_d, _root, 0, 0, (uint)width, (uint)height, 0, 32, 1, Visual.Visual, 1 << 1 | 1 << 3 | 1 << 9 | 1 << 13, ref a);
+        try
+        {
+            XMapWindow(_d, w);
+            XSync(_d, 0);
+            NoWaiting(w);
+            _gl.Draw(batch, width, height);
+            return _gl.Read(width, height);
+        }
+        finally { Leave(); XDestroyWindow(_d, w); }
     }
 
     public void Leave() => glXMakeCurrent(_d, _hidden, _context);

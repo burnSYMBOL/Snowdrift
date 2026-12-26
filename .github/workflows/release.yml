@@ -1,48 +1,65 @@
-# On every push: builds and tests on real Windows, Mac and Ubuntu machines.
-# On a tag such as v3.1.0: also publishes the release by itself.
+# On every push: tests on real Windows and Ubuntu machines, with the real program running.
+# By hand (Actions > Build > Run workflow): also tests on a Mac, builds everything and publishes the release for the version in Snowdrift.csproj.
 name: Build
 on:
   push:
     branches: ["main"]
-    tags: ["v*"]
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, run: "" }
-          - { os: ubuntu-24.04, run: "xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX'" }
-          - { os: macos-latest, run: "" }
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libglx-mesa0 libgl1-mesa-dri libxrandr2 libxfixes3 libxcursor1 libxi6 libfontconfig1
       - name: Rules
         run: |
           dotnet build tools/Checks --artifacts-path .artifacts/checks
           dotnet .artifacts/checks/bin/Checks/debug/Checks.dll dist/checks rules
       - name: Draw with this computer's own graphics
         run: |
-          dotnet build src/Snowdrift --artifacts-path .artifacts/app
-          ${{ matrix.run }} dotnet .artifacts/app/bin/Snowdrift/debug/Snowdrift.dll --selftest selftest-${{ runner.os }}.png | tee selftest-${{ runner.os }}.txt
+          dotnet publish src/Snowdrift -c Release -r win-x64 --self-contained true --artifacts-path .artifacts/app -o out -nologo
+          mkdir -p test
+          ./out/Snowdrift.exe --selftest test/selftest.png | tee test/selftest.txt
           exit ${PIPESTATUS[0]}
+      - name: Run it for real
+        shell: pwsh
+        run: ./tools/try.ps1
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "selftest-${{ runner.os }}", path: selftest-* }
-  build:
+        with: { name: test-Windows, path: test }
+  ubuntu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: sudo apt-get update && sudo apt-get install -y xvfb openbox xterm x11-utils imagemagick libgl1 libglx-mesa0 libgl1-mesa-dri
+      - name: Rules
+        run: |
+          dotnet build tools/Checks --artifacts-path .artifacts/checks
+          dotnet .artifacts/checks/bin/Checks/debug/Checks.dll dist/checks rules
+      - name: Install the real package, draw with this computer's own graphics, and run it for real
+        run: |
+          ./build.sh linux
+          sudo apt-get install -y ./dist/Snowdrift-Ubuntu-amd64.deb
+          xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash tools/try.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: test-Ubuntu, path: test }
+  mac:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest # the only one that can build all three
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
+      - run: |
+          dotnet build src/Snowdrift --artifacts-path .artifacts/app
+          dotnet .artifacts/app/bin/Snowdrift/debug/Snowdrift.dll --selftest selftest.png
       - run: ./build.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -51,12 +68,13 @@ jobs:
             dist/Snowdrift-*
             dist/SHA256SUMS.txt
   publish:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: [test, build]
+    needs: [windows, ubuntu, mac]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: Snowdrift, path: dist }
-      - run: gh release create "$GITHUB_REF_NAME" dist/Snowdrift-* dist/SHA256SUMS.txt --title "Snowdrift $GITHUB_REF_NAME" --notes-file RELEASE-NOTES.md
+      - run: |
+          v=v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Snowdrift/Snowdrift.csproj)
+          gh release create "$v" dist/Snowdrift-* dist/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Snowdrift $v" --notes-file RELEASE-NOTES.md
         env: { GH_TOKEN: "${{ github.token }}" }
