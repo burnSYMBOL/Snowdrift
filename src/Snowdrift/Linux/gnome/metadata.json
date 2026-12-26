@@ -1,0 +1,7 @@
+{
+  "uuid": "snowdrift@snowdrift.app",
+  "name": "Snowdrift helper",
+  "description": "Tells Snowdrift where your windows are, so lights and snow can sit on them. Works only while Snowdrift is running, and never looks inside windows.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "version": 1
+}

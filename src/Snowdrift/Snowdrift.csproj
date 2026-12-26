@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- One program for Windows, macOS and Linux. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Snowdrift</AssemblyName>
+    <RootNamespace>Snowdrift</RootNamespace>
+    <Version>3.1.0</Version>
+    <Product>Snowdrift</Product>
+    <AssemblyTitle>Snowdrift</AssemblyTitle>
+    <Description>Snow, lights and little visitors for your screen</Description>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <!-- Small and quiet: no extra collector thread, no optimizing in the background. -->
+    <TieredPGO>false</TieredPGO>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.1" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.DirectComposition" Version="3.8.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Its styles are found by name, so the native Mac build must keep them. -->
+    <TrimmerRootAssembly Include="Avalonia.Controls.ColorPicker" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Snowdrift.Core/Snowdrift.Core.csproj" />
+    <AvaloniaResource Include="app.ico" />
+    <AvaloniaResource Include="burnsymbol.png" />
+    <AvaloniaResource Include="Linux/gnome/**" />
+    <InternalsVisibleTo Include="Checks" />
+  </ItemGroup>
+</Project>

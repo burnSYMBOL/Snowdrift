@@ -1,0 +1,62 @@
+# On every push: builds and tests on real Windows, Mac and Ubuntu machines.
+# On a tag such as v3.1.0: also publishes the release by itself.
+name: Build
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, run: "" }
+          - { os: ubuntu-24.04, run: "xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX'" }
+          - { os: macos-latest, run: "" }
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libglx-mesa0 libgl1-mesa-dri libxrandr2 libxfixes3 libxcursor1 libxi6 libfontconfig1
+      - name: Rules
+        run: |
+          dotnet build tools/Checks --artifacts-path .artifacts/checks
+          dotnet .artifacts/checks/bin/Checks/debug/Checks.dll dist/checks rules
+      - name: Draw with this computer's own graphics
+        run: |
+          dotnet build src/Snowdrift --artifacts-path .artifacts/app
+          ${{ matrix.run }} dotnet .artifacts/app/bin/Snowdrift/debug/Snowdrift.dll --selftest selftest-${{ runner.os }}.png | tee selftest-${{ runner.os }}.txt
+          exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "selftest-${{ runner.os }}", path: selftest-* }
+  build:
+    runs-on: macos-latest # the only one that can build all three
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Snowdrift
+          path: |
+            dist/Snowdrift-*
+            dist/SHA256SUMS.txt
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Snowdrift, path: dist }
+      - run: gh release create "$GITHUB_REF_NAME" dist/Snowdrift-* dist/SHA256SUMS.txt --title "Snowdrift $GITHUB_REF_NAME" --notes-file RELEASE-NOTES.md
+        env: { GH_TOKEN: "${{ github.token }}" }
