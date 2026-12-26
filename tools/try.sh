@@ -3,6 +3,7 @@
 mkdir -p test; set -o pipefail
 snowdrift --selftest test/selftest.png | tee test/selftest.txt || exit 1
 openbox & sleep 1
+xsetroot -solid "#24477A"; picom --backend xrender --no-vsync > test/picom.txt 2>&1 & sleep 2
 xterm -geometry 120x30+400+300 -T "A window" & sleep 2
 snowdrift --tray > test/run.txt 2>&1 & p=$!
 sleep 12

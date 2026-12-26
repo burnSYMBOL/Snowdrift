@@ -177,6 +177,8 @@ sealed unsafe class LinuxDesktop : IDesktop
 
     public IGpu OpenGpu(Atlas atlas) => new Glx(_d, _screen, _root, atlas);
     public IOverlay Open(ScreenInfo screen, Box place, bool top, IGpu? gpu, Atlas atlas) =>
+        // Without a compositor a see-through window is a black one, over everything.
+        !Wayland && XGetSelectionOwner(_d, Atom("_NET_WM_CM_S" + _screen)) == 0 ? throw new NotSupportedException("This desktop can't show see-through windows. Turn on its window effects (a compositor such as picom).") :
         new LinuxOverlay(_d, _root, screen, place, top, gpu as Glx ?? throw new NotSupportedException("Snowdrift needs OpenGL."), Atom);
     public void Hotkey(bool on) { }
     public void Wait(double seconds, bool forFrame) => Thread.Sleep(Math.Max(1, (int)(seconds * 1000)));

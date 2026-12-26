@@ -33,6 +33,7 @@ sealed class MainWindow : Window
         _s = settings;
         Title = "Snowdrift by burnSYMBOL.com";
         Width = 820; Height = 860; MinWidth = 660; MinHeight = 520;
+        if (Screens.Primary is { Scaling: > 0 } screen) Height = Math.Clamp(screen.WorkingArea.Height / screen.Scaling - 48, MinHeight, 860); // fits small laptops, title bar included
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = new SolidColorBrush(Night);
         _preview = new Preview(settings);

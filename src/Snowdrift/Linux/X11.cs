@@ -26,6 +26,7 @@ static unsafe class X11
     [DllImport(X)] public static extern nint XInternAtom(nint d, string name, int onlyIfExists);
     [DllImport(X)] public static extern int XGetWindowProperty(nint d, nint w, nint atom, nint offset, nint length, int delete, nint type, out nint realType, out int format, out nint count, out nint left, out nint data);
     [DllImport(X)] public static extern int XChangeProperty(nint d, nint w, nint atom, nint type, int format, int mode, nint* data, int n);
+    [DllImport(X)] public static extern nint XGetSelectionOwner(nint d, nint selection);
     [DllImport(X)] public static extern int XFree(nint p);
     [DllImport(X)] public static extern int XGetGeometry(nint d, nint w, out nint root, out int x, out int y, out uint width, out uint height, out uint border, out uint depth);
     [DllImport(X)] public static extern int XTranslateCoordinates(nint d, nint from, nint to, int x, int y, out int rx, out int ry, out nint child);
